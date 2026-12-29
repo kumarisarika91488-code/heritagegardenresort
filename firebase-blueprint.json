@@ -1,0 +1,204 @@
+{
+  "entities": {
+    "HeroContent": {
+      "title": "HeroContent",
+      "description": "Published homepage hero heading, text, background photo URL, and optional background video URL.",
+      "type": "object",
+      "properties": {
+        "smallLabel": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "headingLine1": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "headingLine2": { "type": "string", "maxLength": 120 },
+        "supportingText": { "type": "string", "maxLength": 600 },
+        "backgroundImage": { "type": "string", "maxLength": 260000 },
+        "backgroundVideo": { "type": "string", "maxLength": 1500 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["smallLabel", "headingLine1", "headingLine2", "supportingText", "backgroundImage", "backgroundVideo", "updatedAt"]
+    },
+    "AboutContent": {
+      "title": "AboutContent",
+      "description": "Published About Us heading, paragraph text, and compressed photo stored in Firestore.",
+      "type": "object",
+      "properties": {
+        "heading": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "paragraph": { "type": "string", "minLength": 1, "maxLength": 3000 },
+        "photo": { "type": "string", "maxLength": 260000 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["heading", "paragraph", "photo", "updatedAt"]
+    },
+    "CelebrationsMeta": {
+      "title": "CelebrationsMeta",
+      "description": "Published Celebrations section heading and intro paragraph.",
+      "type": "object",
+      "properties": {
+        "heading": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 1200 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["heading", "description", "updatedAt"]
+    },
+    "ContactContent": {
+      "title": "ContactContent",
+      "description": "Public resort business contact details used across Call, WhatsApp, email, and address displays.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "phoneDisplay": { "type": "string", "minLength": 5, "maxLength": 40 },
+        "whatsappNumber": { "type": "string", "minLength": 5, "maxLength": 24, "pattern": "^[0-9+\\-\\s]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "addressLine1": { "type": "string", "maxLength": 240 },
+        "addressLine2": { "type": "string", "maxLength": 240 },
+        "websiteDisplay": { "type": "string", "maxLength": 120 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "phoneDisplay", "whatsappNumber", "email", "addressLine1", "addressLine2", "websiteDisplay", "updatedAt"]
+    },
+    "Room": {
+      "title": "Room",
+      "description": "Published resort room category shown in Stay / Rooms and Room Detail Modal.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "subtitle": { "type": "string", "maxLength": 120 },
+        "price": { "type": "string", "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "fullDescription": { "type": "string", "maxLength": 2500 },
+        "image": { "type": "string", "maxLength": 260000 },
+        "imageAlt": { "type": "string", "maxLength": 240 },
+        "imagePosition": { "type": "string", "maxLength": 40 },
+        "presetTopic": { "type": "string", "maxLength": 60 },
+        "amenitiesNote": { "type": "string", "maxLength": 400 },
+        "details": { "type": "array", "description": "Bounded list of up to 20 short bullet points." },
+        "sortOrder": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "subtitle", "price", "description", "fullDescription", "image", "imageAlt", "imagePosition", "presetTopic", "amenitiesNote", "details", "sortOrder", "updatedAt"]
+    },
+    "CelebrationItem": {
+      "title": "CelebrationItem",
+      "description": "Published celebration card (Wedding, Birthday, Party) with title, copy, and compressed photo stored in Firestore.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "description": { "type": "string", "maxLength": 800 },
+        "image": { "type": "string", "maxLength": 260000 },
+        "imageAlt": { "type": "string", "maxLength": 240 },
+        "path": { "type": "string", "maxLength": 120 },
+        "sortOrder": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "description", "image", "imageAlt", "path", "sortOrder", "updatedAt"]
+    },
+    "GalleryItem": {
+      "title": "GalleryItem",
+      "description": "Published gallery photo (compressed inline in Firestore) or video link item.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "category": { "type": "string", "enum": ["ROOMS", "WEDDINGS", "GARDEN", "EVENTS", "DINING", "VIDEOS"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "caption": { "type": "string", "maxLength": 400 },
+        "type": { "type": "string", "enum": ["image", "video"] },
+        "image": { "type": "string", "maxLength": 260000 },
+        "imageAlt": { "type": "string", "maxLength": 240 },
+        "videoUrl": { "type": "string", "maxLength": 1500 },
+        "span": { "type": "string", "enum": ["wide", "tall", "standard"] },
+        "sortOrder": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "category", "title", "caption", "type", "image", "imageAlt", "videoUrl", "span", "sortOrder", "createdAt", "updatedAt"]
+    },
+    "SectionsContent": {
+      "title": "SectionsContent",
+      "description": "Published homepage media and headings for Hero slides 2-3, Weddings background, Banquet, Dining, and Facilities heading.",
+      "type": "object",
+      "properties": {
+        "heroSlide2": { "type": "string", "maxLength": 180000 },
+        "heroSlide3": { "type": "string", "maxLength": 180000 },
+        "weddingsBackground": { "type": "string", "maxLength": 180000 },
+        "banquetHeading": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "banquetDescription": { "type": "string", "maxLength": 1200 },
+        "banquetPhoto": { "type": "string", "maxLength": 180000 },
+        "diningHeading": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "diningDescription": { "type": "string", "maxLength": 1200 },
+        "diningPhoto": { "type": "string", "maxLength": 180000 },
+        "facilitiesHeading": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["heroSlide2", "heroSlide3", "weddingsBackground", "banquetHeading", "banquetDescription", "banquetPhoto", "diningHeading", "diningDescription", "diningPhoto", "facilitiesHeading", "updatedAt"]
+    },
+    "FacilityItem": {
+      "title": "FacilityItem",
+      "description": "Published resort facility card shown in Facilities & Experiences grid.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "description": { "type": "string", "maxLength": 500 },
+        "image": { "type": "string", "maxLength": 260000 },
+        "imageAlt": { "type": "string", "maxLength": 240 },
+        "path": { "type": "string", "maxLength": 120 },
+        "sortOrder": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "description", "image", "imageAlt", "path", "sortOrder", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted allowlist record for additional resort administrators.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "role": { "type": "string", "enum": ["admin"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/site_content/hero": {
+      "schema": { "$ref": "#/entities/HeroContent" },
+      "description": "Singleton document storing homepage Hero content."
+    },
+    "/site_content/about": {
+      "schema": { "$ref": "#/entities/AboutContent" },
+      "description": "Singleton document storing About Us section content."
+    },
+    "/site_content/celebrations": {
+      "schema": { "$ref": "#/entities/CelebrationsMeta" },
+      "description": "Singleton document storing Celebrations heading and description."
+    },
+    "/site_content/contact": {
+      "schema": { "$ref": "#/entities/ContactContent" },
+      "description": "Singleton document storing public business contact details."
+    },
+    "/rooms/{roomId}": {
+      "schema": { "$ref": "#/entities/Room" },
+      "description": "Collection of resort rooms displayed on the website."
+    },
+    "/celebration_items/{itemId}": {
+      "schema": { "$ref": "#/entities/CelebrationItem" },
+      "description": "Collection of celebration categories (Wedding, Birthday, Party)."
+    },
+    "/gallery/{itemId}": {
+      "schema": { "$ref": "#/entities/GalleryItem" },
+      "description": "Collection of gallery photos and videos backed by Firebase Storage URLs."
+    },
+    "/site_content/sections": {
+      "schema": { "$ref": "#/entities/SectionsContent" },
+      "description": "Singleton document storing Hero slides 2-3, Weddings bg, Banquet, Dining, and Facilities heading."
+    },
+    "/facilities/{facilityId}": {
+      "schema": { "$ref": "#/entities/FacilityItem" },
+      "description": "Collection of resort facility cards displayed on the homepage."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Private admin allowlist records."
+    }
+  }
+}

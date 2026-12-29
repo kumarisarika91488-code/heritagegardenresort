@@ -1,0 +1,398 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default deny catch-all (Global Safety Net)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Primitives ---
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedEmail() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedEmail() && (
+        request.auth.token.email == 'kumarisarika91488@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    // Accepts empty string (when allowed), https:// URL, repo static asset path,
+    // or compressed inline image data URI (JPEG/PNG/WebP) bounded well below Firestore's 1 MiB limit.
+    function isValidMediaRef(val, allowEmpty) {
+      return val is string && (
+        (allowEmpty && val.size() == 0) ||
+        (val.size() <= 1500 && (
+          val.matches('^https://.*') ||
+          val.matches('^/src/assets/.*') ||
+          val.matches('^/assets/.*')
+        )) ||
+        (val.size() <= 260000 && val.matches('^data:image/(jpeg|jpg|png|webp);base64,.*'))
+      );
+    }
+
+    // Tighter bound (180 KB) for site_content/sections which holds up to 5 photos in one doc.
+    function isValidSectionMediaRef(val) {
+      return val is string && (
+        (val.size() <= 1500 && (
+          val.matches('^https://.*') ||
+          val.matches('^/src/assets/.*') ||
+          val.matches('^/assets/.*')
+        )) ||
+        (val.size() <= 180000 && val.matches('^data:image/(jpeg|jpg|png|webp);base64,.*'))
+      );
+    }
+
+    // Video refs must be external HTTPS links or static paths (videos cannot fit in Firestore docs).
+    function isValidVideoRef(val, allowEmpty) {
+      return val is string && val.size() <= 1500 && (
+        (allowEmpty && val.size() == 0) ||
+        val.matches('^https://.*') ||
+        val.matches('^/src/assets/.*') ||
+        val.matches('^/assets/.*')
+      );
+    }
+
+    function isValidPath(val) {
+      return val is string && val.size() >= 1 && val.size() <= 120 && val.matches('^/.*');
+    }
+
+    // --- Validation Blueprints (No existing()/diff() calls inside) ---
+    function isValidHero(data) {
+      return data.keys().hasAll([
+          'smallLabel', 'headingLine1', 'headingLine2',
+          'supportingText', 'backgroundImage', 'backgroundVideo', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'smallLabel', 'headingLine1', 'headingLine2',
+          'supportingText', 'backgroundImage', 'backgroundVideo', 'updatedAt'
+        ]) &&
+        isValidString(data.smallLabel, 1, 120) &&
+        isValidString(data.headingLine1, 1, 120) &&
+        isValidString(data.headingLine2, 0, 120) &&
+        isValidString(data.supportingText, 0, 600) &&
+        isValidMediaRef(data.backgroundImage, false) &&
+        isValidVideoRef(data.backgroundVideo, true) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAbout(data) {
+      return data.keys().hasAll(['heading', 'paragraph', 'photo', 'updatedAt']) &&
+        data.keys().hasOnly(['heading', 'paragraph', 'photo', 'updatedAt']) &&
+        isValidString(data.heading, 1, 180) &&
+        isValidString(data.paragraph, 1, 3000) &&
+        isValidMediaRef(data.photo, false) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCelebrationsMeta(data) {
+      return data.keys().hasAll(['heading', 'description', 'updatedAt']) &&
+        data.keys().hasOnly(['heading', 'description', 'updatedAt']) &&
+        isValidString(data.heading, 1, 180) &&
+        isValidString(data.description, 1, 1200) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidContact(data) {
+      return data.keys().hasAll([
+          'name', 'phoneDisplay', 'whatsappNumber',
+          'email', 'addressLine1', 'addressLine2', 'websiteDisplay', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'name', 'phoneDisplay', 'whatsappNumber',
+          'email', 'addressLine1', 'addressLine2', 'websiteDisplay', 'updatedAt'
+        ]) &&
+        isValidString(data.name, 1, 120) &&
+        isValidString(data.phoneDisplay, 5, 40) &&
+        isValidString(data.whatsappNumber, 5, 24) &&
+        data.whatsappNumber.matches('^[0-9+\\-\\s]+$') &&
+        isValidString(data.email, 3, 160) &&
+        isValidString(data.addressLine1, 0, 240) &&
+        isValidString(data.addressLine2, 0, 240) &&
+        isValidString(data.websiteDisplay, 0, 120) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidRoom(data, roomId) {
+      return data.keys().hasAll([
+          'id', 'name', 'subtitle', 'price', 'description', 'fullDescription',
+          'image', 'imageAlt', 'imagePosition', 'presetTopic', 'amenitiesNote',
+          'details', 'sortOrder', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'name', 'subtitle', 'price', 'description', 'fullDescription',
+          'image', 'imageAlt', 'imagePosition', 'presetTopic', 'amenitiesNote',
+          'details', 'sortOrder', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.id == roomId &&
+        isValidString(data.name, 1, 120) &&
+        isValidString(data.subtitle, 0, 120) &&
+        isValidString(data.price, 0, 80) &&
+        isValidString(data.description, 0, 1000) &&
+        isValidString(data.fullDescription, 0, 2500) &&
+        isValidMediaRef(data.image, false) &&
+        isValidString(data.imageAlt, 0, 240) &&
+        isValidString(data.imagePosition, 0, 40) &&
+        isValidString(data.presetTopic, 0, 60) &&
+        isValidString(data.amenitiesNote, 0, 400) &&
+        data.details is list &&
+        data.details.size() <= 20 &&
+        (data.details.size() == 0 || data.details[0] is string) &&
+        data.sortOrder is number &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCelebrationItem(data, itemId) {
+      return data.keys().hasAll([
+          'id', 'title', 'description', 'image', 'imageAlt', 'path', 'sortOrder', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'title', 'description', 'image', 'imageAlt', 'path', 'sortOrder', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.id == itemId &&
+        isValidString(data.title, 1, 100) &&
+        isValidString(data.description, 0, 800) &&
+        isValidMediaRef(data.image, false) &&
+        isValidString(data.imageAlt, 0, 240) &&
+        isValidPath(data.path) &&
+        data.sortOrder is number &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidGalleryItem(data, itemId) {
+      return data.keys().hasAll([
+          'id', 'category', 'title', 'caption', 'type',
+          'image', 'imageAlt', 'videoUrl', 'span', 'sortOrder', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'category', 'title', 'caption', 'type',
+          'image', 'imageAlt', 'videoUrl', 'span', 'sortOrder', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.id == itemId &&
+        data.category in ['ROOMS', 'WEDDINGS', 'GARDEN', 'EVENTS', 'DINING', 'VIDEOS'] &&
+        isValidString(data.title, 1, 140) &&
+        isValidString(data.caption, 0, 400) &&
+        data.type in ['image', 'video'] &&
+        isValidMediaRef(data.image, false) &&
+        isValidString(data.imageAlt, 0, 240) &&
+        isValidVideoRef(data.videoUrl, true) &&
+        data.span in ['wide', 'tall', 'standard'] &&
+        data.sortOrder is number &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSections(data) {
+      return data.keys().hasAll([
+          'heroSlide2', 'heroSlide3', 'weddingsBackground',
+          'banquetHeading', 'banquetDescription', 'banquetPhoto',
+          'diningHeading', 'diningDescription', 'diningPhoto',
+          'facilitiesHeading', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'heroSlide2', 'heroSlide3', 'weddingsBackground',
+          'banquetHeading', 'banquetDescription', 'banquetPhoto',
+          'diningHeading', 'diningDescription', 'diningPhoto',
+          'facilitiesHeading', 'updatedAt'
+        ]) &&
+        isValidSectionMediaRef(data.heroSlide2) &&
+        isValidSectionMediaRef(data.heroSlide3) &&
+        isValidSectionMediaRef(data.weddingsBackground) &&
+        isValidString(data.banquetHeading, 1, 180) &&
+        isValidString(data.banquetDescription, 0, 1200) &&
+        isValidSectionMediaRef(data.banquetPhoto) &&
+        isValidString(data.diningHeading, 1, 180) &&
+        isValidString(data.diningDescription, 0, 1200) &&
+        isValidSectionMediaRef(data.diningPhoto) &&
+        isValidString(data.facilitiesHeading, 1, 180) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFacility(data, facilityId) {
+      return data.keys().hasAll([
+          'id', 'title', 'description', 'image', 'imageAlt', 'path', 'sortOrder', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'title', 'description', 'image', 'imageAlt', 'path', 'sortOrder', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.id == facilityId &&
+        isValidString(data.title, 1, 100) &&
+        isValidString(data.description, 0, 500) &&
+        isValidMediaRef(data.image, false) &&
+        isValidString(data.imageAlt, 0, 240) &&
+        isValidPath(data.path) &&
+        data.sortOrder is number &&
+        data.updatedAt is timestamp;
+    }
+
+    // --- Public Resort Content (Published storefront content, admin-only writes) ---
+    match /site_content/hero {
+      allow get: if true;
+      allow create: if isVerifiedEmail() && isValidHero(incoming()) && incoming().updatedAt == request.time && isAdmin();
+      allow update: if isVerifiedEmail() && isValidHero(incoming()) &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'smallLabel', 'headingLine1', 'headingLine2',
+          'supportingText', 'backgroundImage', 'backgroundVideo', 'updatedAt'
+        ]) &&
+        isAdmin();
+      allow delete: if false;
+    }
+
+    match /site_content/about {
+      allow get: if true;
+      allow create: if isVerifiedEmail() && isValidAbout(incoming()) && incoming().updatedAt == request.time && isAdmin();
+      allow update: if isVerifiedEmail() && isValidAbout(incoming()) &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'heading', 'paragraph', 'photo', 'updatedAt'
+        ]) &&
+        isAdmin();
+      allow delete: if false;
+    }
+
+    match /site_content/celebrations {
+      allow get: if true;
+      allow create: if isVerifiedEmail() && isValidCelebrationsMeta(incoming()) && incoming().updatedAt == request.time && isAdmin();
+      allow update: if isVerifiedEmail() && isValidCelebrationsMeta(incoming()) &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'heading', 'description', 'updatedAt'
+        ]) &&
+        isAdmin();
+      allow delete: if false;
+    }
+
+    match /site_content/contact {
+      allow get: if true;
+      allow create: if isVerifiedEmail() && isValidContact(incoming()) && incoming().updatedAt == request.time && isAdmin();
+      allow update: if isVerifiedEmail() && isValidContact(incoming()) &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'phoneDisplay', 'whatsappNumber',
+          'email', 'addressLine1', 'addressLine2', 'websiteDisplay', 'updatedAt'
+        ]) &&
+        isAdmin();
+      allow delete: if false;
+    }
+
+    // --- Rooms Collection (Published storefront catalog, admin-only writes) ---
+    match /rooms/{roomId} {
+      allow get: if isValidId(roomId);
+      allow list: if true;
+      allow create: if isVerifiedEmail() && isValidId(roomId) && isValidRoom(incoming(), roomId) &&
+        incoming().updatedAt == request.time && isAdmin();
+      allow update: if isVerifiedEmail() && isValidId(roomId) && isValidRoom(incoming(), roomId) &&
+        incoming().id == existing().id &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'subtitle', 'price', 'description', 'fullDescription',
+          'image', 'imageAlt', 'imagePosition', 'presetTopic', 'amenitiesNote',
+          'details', 'sortOrder', 'updatedAt'
+        ]) &&
+        isAdmin();
+      allow delete: if isVerifiedEmail() && isValidId(roomId) && isAdmin();
+    }
+
+    // --- Celebration Items Collection (Wedding / Birthday / Party, public storefront, admin-only writes) ---
+    match /celebration_items/{itemId} {
+      allow get: if isValidId(itemId);
+      allow list: if true;
+      allow create: if isVerifiedEmail() && isValidId(itemId) && isValidCelebrationItem(incoming(), itemId) &&
+        incoming().updatedAt == request.time && isAdmin();
+      allow update: if isVerifiedEmail() && isValidId(itemId) && isValidCelebrationItem(incoming(), itemId) &&
+        incoming().id == existing().id &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'description', 'image', 'imageAlt', 'path', 'sortOrder', 'updatedAt'
+        ]) &&
+        isAdmin();
+      allow delete: if isVerifiedEmail() && isValidId(itemId) && isAdmin();
+    }
+
+    // --- Gallery Collection (Photos & Videos backed by Firebase Storage, public storefront, admin-only writes) ---
+    match /gallery/{itemId} {
+      allow get: if isValidId(itemId);
+      allow list: if true;
+      allow create: if isVerifiedEmail() && isValidId(itemId) && isValidGalleryItem(incoming(), itemId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+      allow update: if isVerifiedEmail() && isValidId(itemId) && isValidGalleryItem(incoming(), itemId) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'category', 'title', 'caption', 'type',
+          'image', 'imageAlt', 'videoUrl', 'span', 'sortOrder', 'updatedAt'
+        ]) &&
+        isAdmin();
+      allow delete: if isVerifiedEmail() && isValidId(itemId) && isAdmin();
+    }
+
+    // --- Additional Homepage Sections (Hero slides 2-3, Weddings bg, Banquet, Dining, Facilities heading) ---
+    match /site_content/sections {
+      allow get: if true;
+      allow create: if isVerifiedEmail() && isValidSections(incoming()) && incoming().updatedAt == request.time && isAdmin();
+      allow update: if isVerifiedEmail() && isValidSections(incoming()) &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'heroSlide2', 'heroSlide3', 'weddingsBackground',
+          'banquetHeading', 'banquetDescription', 'banquetPhoto',
+          'diningHeading', 'diningDescription', 'diningPhoto',
+          'facilitiesHeading', 'updatedAt'
+        ]) &&
+        isAdmin();
+      allow delete: if false;
+    }
+
+    // --- Facilities Collection (Public storefront, admin-only writes) ---
+    match /facilities/{facilityId} {
+      allow get: if isValidId(facilityId);
+      allow list: if true;
+      allow create: if isVerifiedEmail() && isValidId(facilityId) && isValidFacility(incoming(), facilityId) &&
+        incoming().updatedAt == request.time && isAdmin();
+      allow update: if isVerifiedEmail() && isValidId(facilityId) && isValidFacility(incoming(), facilityId) &&
+        incoming().id == existing().id &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'description', 'image', 'imageAlt', 'path', 'sortOrder', 'updatedAt'
+        ]) &&
+        isAdmin();
+      allow delete: if isVerifiedEmail() && isValidId(facilityId) && isAdmin();
+    }
+
+    // --- Private Admin Allowlist ---
+    match /admins/{uid} {
+      allow get: if isVerifiedEmail() && isValidId(uid) && (request.auth.uid == uid || isAdmin());
+      allow list: if false;
+      allow create, update, delete: if false;
+    }
+  }
+}
